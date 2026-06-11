@@ -1,0 +1,87 @@
+-- Thư viện UI và Dịch vụ Roblox
+local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Dọn dẹp kết nối cũ tránh trùng lặp
+if _G.ZombieToolConnection then _G.ZombieToolConnection:Disconnect() _G.ZombieToolConnection = nil end
+if _G.ESPConnection then _G.ESPConnection:Disconnect() _G.ESPConnection = nil end
+
+for _, v in ipairs(workspace:GetDescendants()) do
+    if v:IsA("Highlight") and (v.Name == "ZombieHighlightESP" or v.Name == "ObjectHighlightESP") then
+        v:Destroy()
+    end
+end
+for _, child in ipairs(game:GetService("CoreGui"):GetChildren()) do
+    if child.Name == "ScreenGui" and child:FindFirstChild("Fluent") then child:Destroy() end
+end
+if game:GetService("CoreGui"):FindFirstChild("MenuToggleButtonGui") then
+    game:GetService("CoreGui").MenuToggleButtonGui:Destroy()
+end
+
+-- Cấu hình trạng thái
+local KillAuraEnabled = false
+local MaxZombies = 0
+local TargetRadius = 40.00 -- Mặc định và tối đa là 40m
+local TeleportDistance = 30.00
+local CurrentTargetedZombies = {}
+local OriginalCFrames = {}
+local OriginalSizes = {}
+local FakeHeads = {} -- Lưu trữ các đầu giả được tạo ra
+
+local ESP_Settings = { Zombies = false, Wolf = false, Bear = false }
+local CacheESP = {}
+local RainbowHue = 0
+
+-- Vòng tròn FOV
+local FOVCircleLines = {}
+local CircleSegments = 72
+for i = 1, CircleSegments do
+    FOVCircleLines[i] = Drawing.new("Line")
+    FOVCircleLines[i].Thickness = 4.5
+    FOVCircleLines[i].Transparency = 1
+    FOVCircleLines[i].Visible = false
+end
+
+-- Giao diện chính (Rút gọn kích thước & TabWidth)
+local Window = Fluent:CreateWindow({
+    Title = "Roblox Zombie Tool",
+    SubTitle = "Hitbox & ESP",
+    TabWidth = 110,
+    Size = UDim2.fromOffset(500, 280),
+    Acrylic = true,
+    Theme = "Dark"
+})
+
+local Tabs = {
+    Main = Window:AddTab({ Title = "Tính Năng", Icon = "home" }),
+    ESP = Window:AddTab({ Title = "Bộ Lọc", Icon = "eye" })
+}
+
+-- --- NÚT NỔI (FLOATING BUTTON) TỐI GIẢN + ĐẾM QUÁI ---
+local ToggleGui = Instance.new("ScreenGui")
+local ToggleButton = Instance.new("TextButton")
+local UICorner = Instance.new("UICorner")
+local UIStroke = Instance.new("UIStroke")
+local CountLabel = Instance.new("TextLabel")
+
+ToggleGui.Name = "MenuToggleButtonGui"
+ToggleGui.Parent = game:GetService("CoreGui")
+ToggleGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+ToggleButton.Name = "ToggleButton"
+ToggleButton.Parent = ToggleGui
+ToggleButton.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+ToggleButton.Position = UDim2.new(0, 15, 0, 150)
+ToggleButton.Size = UDim2.fromOffset(45, 45)
+ToggleButton.Font = Enum.Font.FredokaOne
+ToggleButton.Text = "UI"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.TextSize = 13
+ToggleButton.Active = true
+ToggleButton.Draggable = true
+
+CountLabel.Name = "CountLabel"
+CountLabel
